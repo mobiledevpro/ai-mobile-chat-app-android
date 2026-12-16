@@ -28,15 +28,13 @@ import com.mobiledevpro.chat.domain.model.ChatMessageCollection
 import com.mobiledevpro.chat.domain.model.PredefinedPrompt
 import com.mobiledevpro.chat.domain.usecase.ClearHistoryUseCase
 import com.mobiledevpro.chat.domain.usecase.GetChatMessagesUseCase
-import com.mobiledevpro.chat.domain.usecase.RunMediaPipeUseCase
+import com.mobiledevpro.chat.domain.usecase.RunLlmUseCase
 import com.mobiledevpro.chat.domain.usecase.SendMessageUseCase
 import com.mobiledevpro.chat.ui.state.ChatUIState
 import com.mobiledevpro.chat.util.SkillLoader
 import com.mobiledevpro.download.DownloadManagerHelper
-import com.mobiledevpro.download.DownloadManagerHelper.downloadWorkRequest
 import com.mobiledevpro.download.worker.DownloadWorker
 import com.mobiledevpro.filestore.FileStoreManager
-import com.mobiledevpro.filestore.FileType
 import com.mobiledevpro.ui.vm.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +53,7 @@ class ChatViewModel(
     private val getChatMessagesUseCase: GetChatMessagesUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
     private val clearHistoryUseCase: ClearHistoryUseCase,
-    private val runAiUseCase: RunMediaPipeUseCase,
+    private val runAiUseCase: RunLlmUseCase,
     private val workManager: WorkManager,
     private val fileStoreManager: FileStoreManager,
     private val skillLoader: SkillLoader
@@ -70,8 +68,8 @@ class ChatViewModel(
     private val _skillsFlow = MutableStateFlow<List<AgentSkill>>(emptyList())
     private val skillsFlow = _skillsFlow.asStateFlow()
 
-    private val downloadWorkInfoFlow: Flow<WorkInfo?> = workManager
-        .getWorkInfoByIdFlow(downloadWorkRequest.id)
+    private val downloadWorkInfoFlow: Flow<WorkInfo?> =
+        DownloadManagerHelper.observeDownload(workManager)
 
     init {
         checkLLMFile()
@@ -173,16 +171,18 @@ class ChatViewModel(
         }
     }
 
+    override fun onCleared() {
+        runAiUseCase.close()
+        super.onCleared()
+    }
+
     private fun checkLLMFile() {
         viewModelScope.launch(Dispatchers.IO) {
-            val isExists = fileStoreManager.isFileExists(
-                DownloadManagerHelper.llmLocalFileName,
-                FileType.TEMP_AI_MODEL
-            )
+            val isExists = DownloadManagerHelper.isDownloaded(fileStoreManager)
 
             Log.d(
                 this@ChatViewModel.javaClass.name,
-                "checkLLMFile: ${DownloadManagerHelper.llmLocalFileName} exists: $isExists"
+                "checkLLMFile: ${DownloadManagerHelper.activeModel.localFileName} exists: $isExists"
             )
             if (!isExists)
                 DownloadManagerHelper.startDownloading(workManager)

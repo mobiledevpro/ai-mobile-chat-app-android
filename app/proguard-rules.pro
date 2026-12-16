@@ -72,3 +72,5 @@
 -keep class javax.xml.parsers.** { *; }
 -keep class org.xml.sax.** { *; }
 -keep class org.w3c.dom.** { *; }
+# LiteRT-LM: native code calls back into its Kotlin classes by name
+-keep class com.google.ai.edge.litertlm.** { *; }

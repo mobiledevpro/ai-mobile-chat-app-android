@@ -1,9 +1,6 @@
 package com.mobiledevpro.chat.util
 
 import android.content.Context
-import com.google.ai.edge.localagents.core.proto.FunctionDeclaration
-import com.google.ai.edge.localagents.core.proto.Schema
-import com.google.ai.edge.localagents.core.proto.Type
 import com.mobiledevpro.chat.domain.model.AgentSkill
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -62,13 +59,13 @@ class SkillLoader(val context: Context) {
 
         if (name.isEmpty() || description.isEmpty()) return null
 
-        // Build out MediaPipe structural schema constraints
-        val functionBuilder = FunctionDeclaration.newBuilder()
-            .setName(name)
-            .setDescription(description)
+        // OpenAPI function description, LiteRT-LM puts it into the model's chat template
+        val toolDescription = JSONObject()
+            .put("name", name)
+            .put("description", description)
 
         paramsJson?.let {
-            functionBuilder.setParameters(convertJsonToMediaPipeSchema(it))
+            toolDescription.put("parameters", normalizeSchemaTypes(it))
         }
 
         return AgentSkill(
@@ -76,34 +73,28 @@ class SkillLoader(val context: Context) {
             description = description,
             fullInstructions = body,
             rawContent = rawContent,
-            declaration = functionBuilder.build()
+            toolDescriptionJson = toolDescription.toString()
         )
     }
 
     /**
-     * Maps arbitrary JSON schema configurations straight into native MediaPipe Schemas
+     * SKILL.md files use uppercase types (OBJECT, STRING), JSON schema expects lowercase ones
      */
-    private fun convertJsonToMediaPipeSchema(json: JSONObject): Schema {
-        val builder = Schema.newBuilder()
-
-        val typeString = json.optString("type", "OBJECT")
-        builder.type = Type.valueOf(typeString.uppercase())
-
-        if (json.has("description")) {
-            builder.description = json.getString("description")
+    private fun normalizeSchemaTypes(json: JSONObject): JSONObject {
+        json.optString("type").takeIf { it.isNotEmpty() }?.let { type ->
+            json.put("type", type.lowercase())
         }
 
-        val properties = json.optJSONObject("properties")
-        if (properties != null) {
-            val keys = properties.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val propertyNode = properties.getJSONObject(key)
+        json.optJSONObject("properties")?.let { properties ->
+            properties.keys().forEach { key ->
                 // Recursive tree walk evaluation for nested object types
-                builder.putProperties(key, convertJsonToMediaPipeSchema(propertyNode))
+                normalizeSchemaTypes(properties.getJSONObject(key))
             }
         }
-        return builder.build()
+
+        json.optJSONObject("items")?.let(::normalizeSchemaTypes)
+
+        return json
     }
 
 

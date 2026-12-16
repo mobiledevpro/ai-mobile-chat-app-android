@@ -17,46 +17,80 @@
  */
 package com.mobiledevpro.download
 
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.mobiledevpro.download.domain.model.LlmModel
 import com.mobiledevpro.download.worker.DownloadWorker
+import com.mobiledevpro.filestore.FileStoreManager
+import com.mobiledevpro.filestore.FileType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.concurrent.TimeUnit
 
 /**
  * Helper class to configure Worker
  *
  * Created on Jun 13, 2026.
  *
- * NOTE: Gemma 4 doesn't work with MediaPipe , need to use advanced way instead - LiteRT
- *
  */
 
 object DownloadManagerHelper {
-    // https://huggingface.co/$modelId/resolve/$commitHash/$modelFile?download=true
-    const val REPO_URL =
-        "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_block128_ekv4096.task?download=true"
+
+    /**
+     * Model used by the chat
+     */
+    val activeModel = LlmModel.GEMMA_4_E2B
 
     const val WORKER_TAG = "LLM_DOWNLOAD_TASK"
 
+    private const val UNIQUE_WORK_NAME_PREFIX = "llm_model_download_"
+    private const val BACKOFF_DELAY_SEC = 30L
+
     private val constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
         // Force Wi-Fi connection to safeguard data plans
         // .setRequiredNetworkType(NetworkType.UNMETERED)
         .setRequiresStorageNotLow(true)
         .build()
 
-    val downloadWorkRequest = OneTimeWorkRequestBuilder<DownloadWorker>()
-        .setConstraints(constraints)
-        .addTag(WORKER_TAG)
-        .build()
+    fun startDownloading(workManager: WorkManager, model: LlmModel = activeModel) {
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .setConstraints(constraints)
+            .setInputData(workDataOf(DownloadWorker.KEY_MODEL to model.name))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_SEC, TimeUnit.SECONDS)
+            .addTag(WORKER_TAG)
+            .build()
 
-    val llmLocalFileName = "gemma-llm.task"
-
-    fun startDownloading(workManager: WorkManager) {
         workManager.enqueueUniqueWork(
-            uniqueWorkName = "llm_model_download",
+            uniqueWorkName = uniqueWorkName(model),
             existingWorkPolicy = ExistingWorkPolicy.KEEP,
-            request = downloadWorkRequest
+            request = request
         )
     }
+
+    /**
+     * Download state of the [model].
+     * Observed by the unique work name, so it survives app restarts (unlike a request id).
+     */
+    fun observeDownload(workManager: WorkManager, model: LlmModel = activeModel): Flow<WorkInfo?> =
+        workManager.getWorkInfosForUniqueWorkFlow(uniqueWorkName(model))
+            .map { it.firstOrNull() }
+
+    /**
+     * True only for a complete file. An interrupted download is kept in a separate *.part file.
+     */
+    suspend fun isDownloaded(
+        fileStoreManager: FileStoreManager,
+        model: LlmModel = activeModel
+    ): Boolean =
+        fileStoreManager.getFile(model.localFileName, FileType.TEMP_AI_MODEL)
+            ?.let { it.length() == model.sizeBytes } == true
+
+    private fun uniqueWorkName(model: LlmModel) = UNIQUE_WORK_NAME_PREFIX + model.name
 }
