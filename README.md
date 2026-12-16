@@ -2,9 +2,9 @@
 
 # AI Mobile Chat App
 
-This is a modern Android application that demonstrates on-device LLM inference using MediaPipe GenAI
-and Google AI Edge Local Agents. It features a conversational interface with support for native tool
-triggering (skills) like web search and calendar viewing.
+This is a modern Android application that demonstrates on-device LLM inference (Gemma 4) using
+Google AI Edge LiteRT-LM. It features a conversational interface with support for native tool
+calling (skills) like web search and calendar viewing.
 
 The app uses Skill.md to declare AI Tools: `view_calendar` and `web_search`.
 SKILLs are placed in `feature/chat/src/main/assets`
@@ -82,8 +82,8 @@ The project follows a modular architecture:
 ## Key Technologies
 
 - **Jetpack Compose**: For a modern, declarative UI.
-- **MediaPipe GenAI**: On-device LLM inference.
-- **Google AI Edge Local Agents**: Structured function calling (skills) protocol.
+- **LiteRT-LM**: On-device LLM inference (GPU with CPU fallback) and function calling (skills).
+- **Gemma 4 E2B**: The LLM, downloaded from [litert-community](https://huggingface.co/litert-community).
 - **Koin**: Lightweight dependency injection.
 - **WorkManager**: Reliable background model downloading.
 - **Jsoup**: Web scraping for the search tool.
@@ -96,14 +96,12 @@ The project follows a modular architecture:
      or newer).
 2. Select the `app` configuration in Android Studio.
 3. Click **Run**.
-4. Upon opening the Chat, the app will automatically start downloading the LLM model (~700MB). You
-   can track the progress on the screen.
+4. Upon opening the Chat, the app will automatically start downloading the LLM model (~2.5GB). You
+   can track the progress on the screen. An interrupted download resumes where it stopped.
 
 ## Issues:
 
-1. A new Gemma 4 LLM doesn't work with MediaPipe engine. It requires LiteRT engine (more advanced
-   implementation).
-2. Sometimes LLM hallucinates when asking about agenda, view calendar instead of using '
+1. Sometimes LLM hallucinates when asking about agenda, view calendar instead of using '
    view_calendar' tool
 
 ---
@@ -143,9 +141,9 @@ please reach out directly:
 
 ### Dmitri Chernysh
 
-**Senior Android Engineer & Tech Partner (10+ yrs)**
+**Android Developer (10+ yrs)**
 
-Specialized in Native Android (Kotlin + Jetpack Compose) and on-device AI/LLM / Google AI Edge.
+Specialized in Native Android (Kotlin + Jetpack Compose) and on-device AI.
 
 Need help building Android app? Let's have a quick chat:
 

@@ -2,7 +2,7 @@ package com.mobiledevpro.chat.di
 
 import com.mobiledevpro.chat.domain.usecase.ClearHistoryUseCase
 import com.mobiledevpro.chat.domain.usecase.GetChatMessagesUseCase
-import com.mobiledevpro.chat.domain.usecase.RunMediaPipeUseCase
+import com.mobiledevpro.chat.domain.usecase.RunLlmUseCase
 import com.mobiledevpro.chat.domain.usecase.SendMessageUseCase
 import com.mobiledevpro.chat.ui.vm.ChatViewModel
 import com.mobiledevpro.chat.util.SkillLoader
@@ -18,6 +18,6 @@ val featureChatModule = module {
         scopedOf(::GetChatMessagesUseCase)
         scopedOf(::SendMessageUseCase)
         scopedOf(::ClearHistoryUseCase)
-        scopedOf(::RunMediaPipeUseCase)
+        scopedOf(::RunLlmUseCase)
     }
 }

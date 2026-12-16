@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-On-device LLM chat app for Android (MediaPipe GenAI + Google AI Edge Local Agents). Kotlin, Jetpack
+On-device LLM chat app for Android (Gemma 4 on Google AI Edge LiteRT-LM). Kotlin, Jetpack
 Compose, Koin, Room, WorkManager. Multi-module, Clean Architecture.
 
 ## Build & run
@@ -16,7 +16,8 @@ Compose, Koin, Room, WorkManager. Multi-module, Clean Architecture.
 - There are no unit/UI tests yet. If you add them, use JUnit4 + MockK + coroutines-test (versions
   already in `gradle/libs.versions.toml`).
 - Verify changes by compiling the affected modules at minimum. LLM inference needs a real device;
-  the model (~700MB) downloads on first open of the Chat screen.
+  the model (~2.5GB, see `LlmModel` / `DownloadManagerHelper.activeModel`) downloads on first open
+  of the Chat screen.
 
 ## Modules
 
@@ -64,7 +65,9 @@ It holds the full blueprint; the essentials:
   from `org.koin.core.module.dsl`, not the androidx variant.
 - Feature modules are loaded lazily per screen via `rememberNavViewModel<VM>(modules = { ... })`
   from `core:di`, and scoped to the ViewModel (`scope<XViewModel> { ... }`, see `feature/chat`).
-  Don't register feature modules globally in `:app`.
+  Don't register feature modules globally in `:app`. Exception: modules declaring WorkManager
+  workers (`featureDownload`) are included in `:app`'s `coreModule`, since WorkManager restarts
+  workers on app start, before any screen loads its modules.
 
 ## Navigation
 
@@ -94,12 +97,15 @@ It holds the full blueprint; the essentials:
 - In-app tools are declared as `feature/chat/src/main/assets/skills/<folder>/SKILL.md`, parsed by
   `chat/util/SkillLoader.kt`.
 - Frontmatter: `name` (snake_case function name the model calls), `description`, and `parameters`
-  as a JSON schema with uppercase types (`OBJECT`, `STRING`, …). Body = instructions to the model.
+  as a JSON schema (`OBJECT`/`STRING` types are lowercased by the loader). Body = instructions to
+  the model.
 - Adding a tool = new SKILL.md + implementation in `:feature:tooling` (`ToolSnippet`) + a branch in
-  the `when (name)` dispatch in `chat/domain/usecase/RunMediaPipeUseCase.kt` (+ system-prompt hint
+  `executeTool()` in `chat/domain/usecase/RunLlmUseCase.kt` (+ system-prompt hint
   in `chat/domain/model/PromptWrapper.kt` if needed). Keep them in sync.
-- Known limits: MediaPipe engine can't run Gemma 4 (needs LiteRT-LM; see the `litert-lm` skill);
-  the model sometimes answers calendar questions without calling `view_calendar`.
+- LiteRT-LM rules (see the `litert-lm` skill): `Engine`/`Conversation` are touched only on
+  `RunLlmUseCase`'s single-thread dispatcher, closed once each, and never while answering.
+  Tool calls are handled manually (`automaticToolCalling = false`).
+- Known limits: the model sometimes answers calendar questions without calling `view_calendar`.
 
 ## Code style
 

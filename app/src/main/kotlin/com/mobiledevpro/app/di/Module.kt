@@ -20,6 +20,7 @@ package com.mobiledevpro.app.di
 import android.content.ContentResolver
 import androidx.work.WorkManager
 import com.mobiledevpro.database.AppDatabase
+import com.mobiledevpro.download.di.featureDownload
 import com.mobiledevpro.filestore.di.coreFileStoreModule
 import com.mobiledevpro.ui.provider.ImplResourcesProvider
 import com.mobiledevpro.ui.provider.ResourcesProvider
@@ -28,6 +29,9 @@ import org.koin.dsl.module
 
 val coreModule = module {
     includes(coreFileStoreModule)
+
+    // WorkManager restarts workers on app start, before any screen loads its feature modules
+    includes(featureDownload)
 
     single<ContentResolver> {
         androidContext().applicationContext.contentResolver
