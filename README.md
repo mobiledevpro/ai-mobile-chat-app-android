@@ -147,9 +147,7 @@ please reach out directly:
 
 Specialized in Native Android (Kotlin + Jetpack Compose) and on-device AI/LLM / Google AI Edge.
 
-Need help with AI, local LLMs integration, or buіld an Android app from 0 to launch? 
-
-Let's have a quick chat:
+Need help building Android app? Let's have a quick chat:
 
 <a href="https://www.upwork.com/services/product/development-it-dmitriy-2014048029086121797"><img src="https://img.shields.io/badge/Upwork-14a800?style=for-the-badge" />
 <a href="https://mobile-dev.pro/?utm_source=gh_aichat&utm_medium=social&utm_campaign=portfolio"><img src="https://img.shields.io/badge/mobile--dev.pro-029791?style=for-the-badge" />
